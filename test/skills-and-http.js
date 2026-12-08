@@ -21,7 +21,8 @@ test('索引、真实平台入口、更新预演与更新失败回滚', async t 
   const home = fs.mkdtempSync(path.join(os.tmpdir(), 'skilldock-skills-'));
   Object.assign(process.env, environment(home));
   const config = require('../lib/config');
-  const { scanSkills } = require('../lib/scanner');
+  const { scanSkills, parseFrontmatter } = require('../lib/scanner');
+  assert.equal(parseFrontmatter('---\r\nname: example\r\ndescription: Last field\r\n---\r\n').description, 'Last field');
   const { toggle } = require('../lib/platforms');
   const { applyUpdate } = require('../lib/updater');
   const store = require('../lib/store');
