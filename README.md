@@ -2,6 +2,19 @@
 
 SkillDock 是在自己电脑上运行的用户级 Skill 管理界面。它把 Claude、Codex、Gemini、WorkBuddy 的用户目录和额外指定的来源放进同一份目录，支持搜索、拖拽分组、平台入口管理和中文描述。分组、平台开关、上下文计划各有独立的作用范围。
 
+## 克隆后，让 AI 帮你安装和使用
+
+在克隆的 SkillDock 目录里打开能运行本机命令的 AI 编程助手，复制下面这段。前两步可以单独完成，第三步按需接入 WorkBuddy。
+
+~~~text
+请在当前仓库帮我启动 SkillDock，并带我验证它在这台电脑上能用。
+
+1. 先读 README.md 和 package.json，检查操作系统和 node --version。按项目的 Windows x64 快速开始操作。缺少 Node.js 24 时，请说明需要安装什么并等我确认。核心应用无需 npm install。
+2. 启动本地服务，把终端实际打印的地址给我。检查 /api/overview，告诉我实时扫描发现了多少个用户级 Skill。如果有条目，选一个展示名称和来源，让我能在「全部 Skill」里找到它。如果没有，问我 Skill 存在哪个目录。保留现有分组和平台开关。
+3. 问我是否要接入 WorkBuddy。若要，让我先选要共享的 Skill，同名时用来源路径区分。按 README 的「WorkBuddy 会话接入试用」导出所选 ID，只为 skilldock 配置本机 stdio 连接器，保留其他连接器，并提示我在哪里确认信任。
+4. 接入后在 WorkBuddy 新任务中调用 list_shared_skills，再用返回的精确 ID 调用 read_shared_skill。用本次导出目录的 calls.jsonl 核对这两次调用。若你无法操作 WorkBuddy，请把我能直接发送的验收提示词给我，等我发送后再核对记录。
+~~~
+
 ## Windows 快速开始
 
 1. 安装 64 位 Node.js 24。在 PowerShell 运行 `node --version` 确认版本。核心应用使用 Node 自带的 SQLite，解压后即可启动。
@@ -49,6 +62,17 @@ node server.js
 - **MCP 服务器** 页展示 WorkBuddy、CodeBuddy、Gemini、Claude、Codex 的已识别配置。选来源和目标，核对待处理项，点击「应用更改」才写入。涉及 Codex TOML 时需要 PATH 上可执行的 Python 3.11+；跨格式同步支持 stdio 的 `command`、`args`、`env`。配置包含凭据时，同步也会把这些字段复制到目标宿主。修改已有配置前的备份位于数据库旁的 `mcp-backups/`。界面反映配置是否存在，连接状态请到对应宿主核对。
 - **上游更新** 适用于有 GitHub 来源的条目。首次检查没有本地提交记录时建立追踪基线。详情支持更新预演；预演要求明确指定上游路径，整仓为单个 Skill 时用 `.`。预演展示目标提交和目录。当前页面提供检查和预演。后台正式更新将先备份到数据库旁的 `backups/`，同源链接共享更新后的文件。
 - **使用报告** 在数据库旁的 `reports/` 按日期追加 WorkBuddy 汇总。报告包含 Skill 名称和次数，不含用户问题文本。备份和报告均应留在本机。
+
+### WorkBuddy 会话接入试用
+
+此试用让 WorkBuddy 通过本地 stdio MCP 查询明确共享的 Skill，再用精确来源 ID 读取一份 `SKILL.md` 快照。网页「上下文计划」和 WorkBuddy 的原生 Skill 列表仍各自独立。
+
+1. 从 SkillDock 的 `/api/overview` 找到要共享的条目，核对其 `fullPath`，复制 `id` 字段。
+2. 在 SkillDock 目录运行 `node tools/share-workbuddy-skill.js <来源ID>`。可传入多个 ID。命令会打印本次导出的 `manifest.json` 绝对路径。
+3. 在 WorkBuddy 的「自定义连接器」添加 `skilldock`。配置类型为 `stdio`，`command` 填 Node.js 可执行文件的绝对路径。`args` 填两个独立参数，第一个是仓库内 `tools/workbuddy-mcp.js` 的绝对路径，第二个是上一步打印的清单绝对路径。保存后在 `skilldock` 条目确认信任。
+4. 新开一个任务，先要求调用 `list_shared_skills` 并查看返回的摘要，再要求调用 `read_shared_skill` 读取其中一个 ID。导出目录的 `calls.jsonl` 记录实际成功调用的工具、时间和读取的 ID。
+
+导出时冻结摘要和正文，更新原文件后要重新导出并指向新清单。只共享你愿意提供给 WorkBuddy 所选模型的内容。停用时可在 WorkBuddy 的连接器管理中关闭 `skilldock`。
 
 ## 优点和已知限制
 
