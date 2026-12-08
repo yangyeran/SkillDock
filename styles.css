@@ -1004,6 +1004,21 @@ select {
   color: #35414d;
 }
 
+.skill-source-path,
+.loaded-item-text .skill-source-path {
+  display: block;
+  color: var(--muted);
+  font-size: 0.7rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.skill-card .skill-source-path,
+.member-button .skill-source-path {
+  margin-top: 4px;
+}
+
 .skill-card-footer {
   justify-content: space-between;
   gap: 9px;
@@ -1430,6 +1445,7 @@ select {
   height: 42px;
   border-radius: 12px;
   font-size: 17px;
+  flex-shrink: 0;
 }
 
 .drawer-hero h2 {
@@ -1444,6 +1460,7 @@ select {
   color: #778794;
   font-family: "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
   font-size: 9px;
+  overflow-wrap: anywhere;
 }
 
 .drawer-description {

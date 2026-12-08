@@ -312,7 +312,7 @@ function getVisibleSkills() {
     const kind = skill.kind || (skill.upstreamRepo ? "repo" : "local");
     if (state.sourceFilter !== "all" && kind !== state.sourceFilter) return false;
     if (!normalizedQuery) return true;
-    return [skill.name, skill.description, state.translateOn ? state.translations.get(skill.description)?.text : "", skill.location, skill.group, ...skill.tags]
+    return [skill.name, skill.description, state.translateOn ? state.translations.get(skill.description)?.text : "", skill.location, skill.fullPath, skill.group, ...skill.tags]
       .join(" ")
       .toLowerCase()
       .includes(normalizedQuery);
@@ -481,7 +481,8 @@ function renderUsagePopover() {
 }
 
 function usageBadge(skill) {
-  const u = state.skillUsage && state.skillUsage[skill.id];
+  if (skill.duplicateName) return "";
+  const u = state.skillUsage?.[skill.name];
   if (!u || !u.count) return "";
   const date = u.lastUsed ? new Date(u.lastUsed).toLocaleString('zh-CN') : '未知';
   const tip = `被 AI 调用 ${u.count} 次\n最近使用：${date}\n涉及会话：${u.traceCount} 个\n平均加载耗时：${u.avgDuration} ms`;
@@ -502,20 +503,26 @@ async function loadSkillUsage() {
   } catch (_) {}
 }
 
+function renderSkillSource(skill) {
+  if (!skill.duplicateName || !skill.fullPath) return "";
+  return `<span class="skill-source-path">${escapeHtml(skill.fullPath)}</span>`;
+}
+
 function renderSkillList() {
   const skills = getVisibleSkills();
   elements.skillList.innerHTML = skills.map((skill) => {
     const group = getGroup(skill.group);
     const isLoaded = state.loadedIds.has(skill.id);
     return `
-      <article class="skill-card ${isLoaded ? "is-loaded" : ""}" draggable="${!skill.duplicateName}" data-skill-id="${escapeHtml(skill.id)}">
+      <article class="skill-card ${isLoaded ? "is-loaded" : ""}" draggable="true" data-skill-id="${escapeHtml(skill.id)}">
         <div class="skill-card-top">
           <span class="skill-symbol ${escapeHtml(skill.color)}">${escapeHtml(skill.symbol)}</span>
           <span class="skill-status ${isLoaded ? "is-loaded" : ""}"><span class="status-dot"></span>${isLoaded ? "已选择" : "未选择"}</span>
         </div>
         <div class="skill-card-title-row"><h4>${escapeHtml(skill.name)}</h4>${sourceBadge(skill)}${usageBadge(skill)}</div>
+        ${renderSkillSource(skill)}
         <p class="skill-card-description">${descriptionHtml(skill)}</p>
-        <div class="skill-card-meta"><span>${escapeHtml(skill.rootLabel || skill.location)}</span><span class="meta-separator">·</span><span>索引 ${skill.indexSize.toFixed(1)} KB</span>${skill.duplicateName ? '<span class="dup-mark" title="同名 skill 存在于多个根目录">同名冲突</span>' : ""}</div>
+        <div class="skill-card-meta"><span>${escapeHtml(skill.rootLabel || skill.location)}</span><span class="meta-separator">·</span><span>索引 ${skill.indexSize.toFixed(1)} KB</span>${skill.duplicateName ? '<span class="dup-mark" title="同名 Skill 来自不同目录">同名来源</span>' : ""}</div>
         <div class="skill-card-footer">
           <span class="group-tag ${escapeHtml(group.color)}">${escapeHtml(skill.group)}</span>
           <button class="detail-button" type="button" data-open-skill="${escapeHtml(skill.id)}">查看详情</button>
@@ -535,8 +542,8 @@ function renderLoadedList() {
     : loadedSkills.map((skill) => `
       <div class="loaded-item">
         <span class="loaded-item-symbol">${escapeHtml(skill.symbol)}</span>
-        <div class="loaded-item-text"><strong>${escapeHtml(skill.name)}</strong><span>${skill.fullSize.toFixed(1)} KB 完整内容</span></div>
-        <button class="unload-button" type="button" data-unload-skill="${escapeHtml(skill.id)}" aria-label="卸载 ${escapeHtml(skill.name)}">×</button>
+        <div class="loaded-item-text"><strong>${escapeHtml(skill.name)}</strong>${renderSkillSource(skill)}<span>${skill.fullSize.toFixed(1)} KB 完整内容</span></div>
+        <button class="unload-button" type="button" data-unload-skill="${escapeHtml(skill.id)}" aria-label="卸载 ${escapeHtml(skill.duplicateName ? `${skill.name} · ${skill.fullPath}` : skill.name)}">×</button>
       </div>
     `).join("");
   elements.loadedCountLabel.textContent = `${loadedSkills.length} 个`;
@@ -797,7 +804,7 @@ function renderGroupPage() {
   const members = state.skills.filter(skill => skill.group === state.managedGroup);
   document.querySelector("#member-count").textContent = state.managedGroup + " · " + members.length + " 个成员";
   document.querySelector("#group-members").innerHTML = members.map(skill =>
-    `<button class="member-button" data-member="${escapeHtml(skill.id)}">${escapeHtml(skill.name)}</button>`).join("") || "<p>分组暂无成员。从目录打开一个 Skill，在详情中选择此分组。</p>";
+    `<button class="member-button" type="button" data-member="${escapeHtml(skill.id)}">${escapeHtml(skill.name)}${renderSkillSource(skill)}</button>`).join("") || "<p>分组暂无成员。从目录打开一个 Skill，在详情中选择此分组。</p>";
 }
 
 function renderSwitch(button, isOn) {
@@ -908,18 +915,26 @@ async function loadLocalIndex() {
   }
 }
 
+const pendingPlatformChanges = new Set();
+
 function renderPlatformSwitches(skill) {
   const platforms = skill.platforms || {};
   const entries = Object.entries(platforms);
   if (entries.length === 0) return '<p class="drawer-section-copy">当前没有可用的平台入口。</p>';
-  const labels = { link: "链接已核验", absent: "无平台入口", "real-dir": "独立目录", conflict: "目标不一致", unverified: "无法核验" };
+  const labels = {
+    link: "链接已核验", absent: "无平台入口", "real-dir": "独立目录", conflict: "入口位置已占用",
+    "name-conflict": "平台已有另一份同名 Skill", "multiple-links": "该来源有多个入口", unverified: "无法核验"
+  };
   return entries.map(([name, enabled]) => {
     const status = skill.platformStatus?.[name];
+    const canToggle = !pendingPlatformChanges.has(name) && ["absent", "link"].includes(status?.state);
+    const entryPaths = status?.entries?.map(entry => entry.linkPath) ||
+      [status?.state === "name-conflict" ? status.target : status?.linkPath];
     return `
     <div class="platform-row">
-      <span>${escapeHtml(name)} · ${escapeHtml(labels[status?.state] || "待核验")}<small>${escapeHtml(status?.target || status?.linkPath || "")}</small></span>
-      <button ${!skill.duplicateName && status && ["absent", "link"].includes(status.state) ? "" : "disabled"} class="switch ${enabled ? "is-on" : ""}" type="button" role="switch" aria-checked="${enabled}"
-        data-platform-toggle="${escapeHtml(name)}" data-skill="${escapeHtml(skill.id)}" aria-label="切换 ${escapeHtml(name)} 平台"><span></span></button>
+      <span>${escapeHtml(name)} · ${escapeHtml(labels[status?.state] || "待核验")}${entryPaths.filter(Boolean).map(entryPath => `<small>${escapeHtml(entryPath)}</small>`).join("")}</span>
+      <button ${canToggle ? "" : "disabled"} class="switch ${enabled ? "is-on" : ""}" type="button" role="switch" aria-checked="${enabled}"
+        data-platform-toggle="${escapeHtml(name)}" aria-label="切换 ${escapeHtml(name)} 平台"><span></span></button>
     </div>
   `; }).join("");
 }
@@ -937,7 +952,7 @@ function openDrawer(skillId) {
   elements.drawerContent.innerHTML = `
     <div class="drawer-hero">
       <span class="skill-symbol ${escapeHtml(skill.color)}">${escapeHtml(skill.symbol)}</span>
-      <div><h2>${escapeHtml(skill.name)}</h2><p>${escapeHtml(skill.location)}</p></div>
+      <div><h2>${escapeHtml(skill.name)}</h2><p>${escapeHtml(skill.fullPath || skill.location)}</p></div>
     </div>
     <p class="drawer-description">${descriptionHtml(skill)}</p>
     <div class="drawer-actions">
@@ -950,14 +965,14 @@ function openDrawer(skillId) {
         <div><dt>索引大小</dt><dd>${skill.indexSize.toFixed(1)} KB</dd></div>
         <div><dt>完整内容</dt><dd>${skill.fullSize.toFixed(1)} KB</dd></div>
         <div><dt>来源</dt><dd>${sourceBadge(skill)} ${escapeHtml(skill.upstreamRepo || "本地自建")}</dd></div>
-        <div><dt>根目录</dt><dd>${escapeHtml(skill.rootLabel || "共享库")}${skill.duplicateName ? ' · <span class="dup-mark">同名冲突</span>' : ""}</dd></div>
+        <div><dt>根目录</dt><dd>${escapeHtml(skill.rootLabel || "共享库")}${skill.duplicateName ? ' · <span class="dup-mark">同名来源</span>' : ""}</dd></div>
         <div><dt>内容哈希</dt><dd><code>${escapeHtml(skill.contentHashLocal || "")}</code></dd></div>
         <div><dt>当前状态</dt><dd>${isLoaded ? "已加入计划" : "仅保留索引"}</dd></div>
       </dl>
     </section>
     <section class="drawer-section">
       <h3>平台启用</h3>
-      <p class="drawer-section-copy">${skill.duplicateName ? "多个来源使用了相同标识。请先解决同名冲突，再修改平台入口或分组。" : "开关用于增删已核验的链接。独立安装目录可在来源平台管理。"}</p>
+      <p class="drawer-section-copy">开关管理上方路径对应的链接。独立安装目录可在来源平台管理。</p>
       <div class="platform-switches">
         ${renderPlatformSwitches(skill)}
       </div>
@@ -972,7 +987,7 @@ function openDrawer(skillId) {
     </section>` : ""}
     <section class="drawer-section">
       <h3>归属分组</h3>
-      <label class="form-field" for="drawer-group-select"><span class="sr-only">为 ${escapeHtml(skill.name)} 选择分组</span><select id="drawer-group-select" ${skill.duplicateName ? "disabled" : ""}>${groupOptions}</select></label>
+      <label class="form-field" for="drawer-group-select"><span class="sr-only">为 ${escapeHtml(skill.name)} 选择分组</span><select id="drawer-group-select">${groupOptions}</select></label>
       <div class="drawer-tags">${skill.tags.map((tag) => `<span class="group-tag ${escapeHtml(group.color)}">${escapeHtml(tag)}</span>`).join("")}</div>
     </section>
     <div class="drawer-notice"><span>◌</span><p>加入计划后，可以在“上下文计划”查看。宿主会话尚未接入。</p></div>
@@ -999,26 +1014,44 @@ function openDrawer(skillId) {
   elements.drawerContent.querySelectorAll("[data-platform-toggle]").forEach((button) => {
     button.addEventListener("click", async () => {
       const platform = button.dataset.platformToggle;
+      if (pendingPlatformChanges.has(platform)) return;
       const enabled = button.getAttribute("aria-checked") !== "true";
+      pendingPlatformChanges.add(platform);
       button.disabled = true;
       try {
-        const result = await apiPost("/api/platform", { platform, skill: skill.id, enabled });
+        const result = await apiPost("/api/platform", { platform, id: skill.id, enabled });
         const status = result.status;
         if (!status) throw new Error("请重启 SkillDock 服务以核验平台链接");
-        skill.platformStatus[platform] = status;
-        skill.platforms[platform] = status.enabled;
-        if (state.selectedId === skill.id) openDrawer(skill.id);
-        const verified = enabled ? status.state === "link" : status.state === "absent";
+        const affected = new Map((result.affected || [{ id: skill.id, status }]).map(item => [item.id, item.status]));
+        for (const item of state.skills) {
+          const platformStatus = affected.get(item.id);
+          if (!platformStatus) continue;
+          item.platformStatus[platform] = platformStatus;
+          item.platforms[platform] = platformStatus.enabled;
+        }
+        const removed = result.result?.action === "disabled";
+        if (removed && !affected.has(skill.id)) {
+          state.skills = state.skills.filter(item => item.id !== skill.id);
+          const sameName = state.skills.filter(item => item.name === skill.name);
+          if (sameName.length === 1) sameName[0].duplicateName = false;
+          state.loadedIds.delete(skill.id);
+          if (state.selectedId === skill.id) closeDrawer();
+          render();
+        }
+        const verified = enabled ? status.state === "link" : (removed && !status.enabled) || status.state === "absent";
         showToast(verified ? `${platform} · ${enabled ? "已核验链接目标" : "已核验入口移除"}` : "操作后状态与预期不符，请重新扫描");
       } catch (error) { showToast(error.message); }
-      finally { button.disabled = false; }
+      finally {
+        pendingPlatformChanges.delete(platform);
+        renderDrawerAfterChange();
+      }
     });
   });
 
   const checkBtn = document.querySelector("#drawer-check-update");
-  if (checkBtn) checkBtn.addEventListener("click", () => checkSingleUpdate(skill.id));
+  if (checkBtn) checkBtn.addEventListener("click", () => checkSingleUpdate(skill.name));
   const dryBtn = document.querySelector("#drawer-dry-update");
-  if (dryBtn) dryBtn.addEventListener("click", () => dryRunUpdate(skill.id));
+  if (dryBtn) dryBtn.addEventListener("click", () => dryRunUpdate(skill.name));
 }
 
 function renderDrawerAfterChange() {
@@ -1401,7 +1434,7 @@ async function moveSkillToGroup(skill, name) {
   if (!group || skill.group === name || pendingGroupMoves.has(skill.id)) return;
   pendingGroupMoves.add(skill.id);
   try {
-    if (state.bridge) await apiPost("/api/skill/meta", { name: skill.id, groupId: group.id });
+    if (state.bridge) await apiPost("/api/skill/meta", { id: skill.id, groupId: group.id });
     skill.group = name;
     if (!state.bridge) saveGroupConfig();
     render();

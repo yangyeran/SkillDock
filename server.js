@@ -73,18 +73,19 @@ function semanticColor(hex) {
 // 把 scanner 结果映射成 skilldock 页面需要的字段，同时保留来源/平台/更新信息
 function buildManifest() {
   const scan = scanner.scanSkills();
+  store.migrateSkillMeta(scan.skills);
   const metas = store.getAllMeta();
   const metaMap = new Map(metas.map(m => [m.skill_name, m]));
 
   const skills = scan.skills.map((s, i) => {
-    const m = metaMap.get(s.name) || {};
+    const m = metaMap.get(s.id) || {};
     let tags = [];
     try { tags = m.tags ? JSON.parse(m.tags) : []; } catch (_) {}
     const summaryKb = Math.max(0.1, Math.round((Buffer.byteLength(s.description, 'utf8') / 1024) * 10) / 10);
     const fullKb = Math.max(summaryKb, Math.round((s.docLength / 1024) * 10) / 10);
     return {
       // skilldock 原有字段
-      id: s.duplicateName ? s.realPath : s.name,
+      id: s.id,
       name: s.name,
       symbol: /^[a-z0-9]$/i.test(s.name.charAt(0)) ? s.name.charAt(0).toUpperCase() : ['⌘', '◈', '✦', '≋', '▦'][i % 5],
       color: ['green', 'blue', 'amber', 'purple', 'rose'][i % 5],
@@ -122,8 +123,6 @@ function buildManifest() {
     };
   });
 
-  for (const s of scan.skills) store.ensureMeta(s.name);
-
   return {
     schemaVersion: 2,
     scope: 'user',
@@ -141,6 +140,16 @@ function buildManifest() {
     sourceError: scan.sourceError,
     platforms: platforms.listPlatforms(),
   };
+}
+
+function requireSkill(skills, id, legacyName) {
+  if (!id && !legacyName) throw Object.assign(new Error('缺少 Skill 标识'), { status: 400 });
+  const skill = id ? skills.find(s => s.id === id) : skills.find(s => s.name === legacyName);
+  if (!skill) throw Object.assign(new Error('Skill 不存在，请刷新索引'), { status: 404 });
+  if (!id && skill.duplicateName) {
+    throw Object.assign(new Error('同名 Skill 来源不唯一，请选择具体来源'), { status: 409 });
+  }
+  return skill;
 }
 
 async function handleApi(req, res, url) {
@@ -260,22 +269,18 @@ async function handleApi(req, res, url) {
   }
 
   if (p === '/api/skill' && method === 'GET') {
-    const name = url.searchParams.get('name');
-    const skill = scanner.scanSkills().skills.find(s => s.name === name);
-    if (skill?.duplicateName) return json(res, 409, { error: '同名 Skill 来源不唯一' });
-    if (!skill) return json(res, 404, { error: 'skill 不存在' });
+    const skill = requireSkill(scanner.scanSkills().skills, url.searchParams.get('id'), url.searchParams.get('name'));
+    store.migrateSkillMeta([skill]);
     const docFile = path.join(skill.realPath, 'SKILL.md');
     const doc = fs.existsSync(docFile) ? fs.readFileSync(docFile, 'utf8') : '';
-    return json(res, 200, { name, doc, meta: store.getMeta(name) });
+    return json(res, 200, { id: skill.id, name: skill.name, doc, meta: store.getMeta(skill.id) });
   }
 
   if (p === '/api/skill/meta' && method === 'POST') {
     const body = await readBody(req);
-    if (!body.name) return json(res, 400, { error: '缺少 name' });
-    const skill = scanner.scanSkills().skills.find(s => s.name === body.name);
-    if (!skill) return json(res, 404, { error: 'Skill 不存在' });
-    if (skill.duplicateName) return json(res, 409, { error: '同名 Skill 来源不唯一' });
-    try { return json(res, 200, { ok: true, meta: store.setMeta(body.name, body) }); }
+    const skill = requireSkill(scanner.scanSkills().skills, body.id, body.name);
+    store.migrateSkillMeta([skill]);
+    try { return json(res, 200, { ok: true, meta: store.setMeta(skill.id, body) }); }
     catch (e) { return json(res, 400, { error: e.message }); }
   }
 
@@ -296,17 +301,26 @@ async function handleApi(req, res, url) {
 
   if (p === '/api/platform' && method === 'POST') {
     const body = await readBody(req);
-    if (!body.platform || !body.skill || typeof body.enabled !== 'boolean') {
-      return json(res, 400, { error: '缺少 platform / skill / enabled' });
+    if (!Object.hasOwn(config.platformDirs, body.platform) || typeof body.enabled !== 'boolean') {
+      return json(res, 400, { error: '请指定有效的平台和开关状态' });
+    }
+    const scanned = scanner.scanSkills().skills;
+    const skill = requireSkill(scanned, body.id, body.skill);
+    const current = skill.platformStatus[body.platform];
+    if (!['link', 'absent'].includes(current.state)) {
+      return json(res, 409, { error: '该平台存在同名入口、独立目录或无法唯一核验的链接' });
     }
     try {
-      const skill = scanner.scanSkills().skills.find(s => s.name === body.skill);
-      if (!skill) return json(res, 404, { error: 'Skill 不存在' });
-      if (skill.duplicateName) return json(res, 409, { error: '同名 Skill 来源不唯一' });
-      const result = platforms.toggle(body.platform, skill.dirName, body.enabled, {
+      const entryName = current.entryName || skill.dirName;
+      const result = platforms.toggle(body.platform, entryName, body.enabled, {
         dryRun: !!body.dryRun, sourceDir: skill.realPath,
       });
-      return json(res, 200, { ok: true, result, status: platforms.linkStatus(body.platform, skill.dirName, skill.realPath) });
+      const updated = result.changed && !body.dryRun ? scanner.scanSkills().skills : scanned;
+      const affected = updated.map(s => ({ id: s.id, status: s.platformStatus[body.platform] }));
+      // 某些来源只通过该入口被扫描到，移除入口后用操作的路径核验状态。
+      const status = affected.find(s => s.id === skill.id)?.status ||
+        platforms.linkStatus(body.platform, entryName, skill.realPath);
+      return json(res, 200, { ok: true, result, status, affected });
     } catch (e) { return json(res, 400, { error: e.message }); }
   }
 

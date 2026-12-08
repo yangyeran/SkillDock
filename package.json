@@ -1,6 +1,6 @@
 {
   "name": "skilldock",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "用户级 Skill 的本地可视化管理工作台",
   "engines": {

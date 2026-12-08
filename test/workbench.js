@@ -65,7 +65,37 @@ async function run() {
     await api('/api/platform', { platform: 'codex', skill: 'writing', enabled: false });
     assert.equal(fs.existsSync(link), false);
     assert.equal(fs.readFileSync(entry, 'utf8'), content);
-    console.log('通过 HTTP 验证页面、索引、分组、平台入口及本机访问限制');
+
+    const originalId = overview.skills[0].id;
+    const otherSource = path.join(home, 'extra', 'writing-guide');
+    fs.mkdirSync(otherSource, { recursive: true });
+    const otherDoc = content.replace('Edit short stories.', 'Write technical guides.');
+    fs.writeFileSync(path.join(otherSource, 'SKILL.md'), otherDoc);
+    const copies = (await api('/api/overview')).skills;
+    const copy = copies.find(skill => skill.id !== originalId);
+    assert.equal(copies.length, 2);
+    assert.ok(copies.every(skill => skill.duplicateName));
+    assert.equal(copies.find(skill => skill.id === originalId).group, 'Editorial');
+    assert.equal((await api('/api/skill?id=' + encodeURIComponent(copy.id))).doc, otherDoc);
+    assert.equal((await fetch(base + '/api/skill?name=writing', { headers })).status, 409);
+    await api('/api/skill/meta', { id: copy.id, groupId: group.id, note: 'Only the guide' });
+    assert.equal((await api('/api/skill?id=' + encodeURIComponent(copy.id))).meta.note, 'Only the guide');
+    assert.equal((await api('/api/skill?id=' + encodeURIComponent(originalId))).meta.note, '');
+    const alias = path.join(home, '.codex', 'skills', 'technical-writing');
+    fs.symlinkSync(otherSource, alias, 'junction');
+    const occupied = (await api('/api/overview')).skills;
+    assert.equal(occupied.find(skill => skill.id === originalId).platformStatus.codex.state, 'name-conflict');
+    assert.equal(occupied.find(skill => skill.id === copy.id).platformStatus.codex.entryName, 'technical-writing');
+    const rejected = await fetch(base + '/api/platform', { headers, method: 'POST',
+      body: JSON.stringify({ platform: 'codex', id: originalId, enabled: true }) });
+    assert.equal(rejected.status, 409);
+    assert.equal(fs.existsSync(link), false);
+    await api('/api/platform', { platform: 'codex', id: copy.id, enabled: false });
+    assert.equal(fs.existsSync(alias), false);
+    assert.equal(fs.readFileSync(path.join(otherSource, 'SKILL.md'), 'utf8'), otherDoc);
+    assert.equal((await api('/api/platform', { platform: 'codex', id: originalId, enabled: true })).status.state, 'link');
+    assert.equal(fs.realpathSync(link), fs.realpathSync(source));
+    console.log('通过 HTTP 验证独立分组、同名平台保护、别名链接及本机访问限制');
   } finally {
     if (server) { server.kill(); await closed; }
     fs.rmSync(home, { recursive: true, force: true });
