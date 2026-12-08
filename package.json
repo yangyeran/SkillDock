@@ -1,0 +1,13 @@
+{
+  "name": "skilldock",
+  "version": "0.1.0",
+  "private": true,
+  "description": "用户级 Skill 的本地可视化管理工作台",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.js"
+  }
+}

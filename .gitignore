@@ -1,0 +1,12 @@
+/data/
+/dist/
+/models/
+/runtime/
+/release/
+/node_modules/
+.env
+.env.*
+*.db
+*.db-*
+*.log
+__pycache__/

@@ -1,0 +1,320 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0a0d12" />
+    <title>SkillDock · 用户级 Skill 管理</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="app-shell">
+      <aside class="sidebar" aria-label="主导航">
+        <div class="brand-block">
+          <div class="brand-mark" aria-hidden="true">
+            <span></span><span></span><span></span><span></span>
+          </div>
+          <div>
+            <p class="eyebrow">USER SKILL CONTROL PLANE</p>
+            <h1>SkillDock</h1>
+          </div>
+        </div>
+
+        <div class="index-status">
+          <span class="status-dot is-live" aria-hidden="true"></span>
+          <div>
+            <strong id="index-status-title">读取索引中</strong>
+            <span id="last-scan-label">正在读取索引</span>
+          </div>
+          <button class="icon-button" id="refresh-index-button" type="button" aria-label="刷新索引" title="刷新索引">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8.1 8.1 0 0 0-14.8-3.9L3 10m0 0V5m0 5h5M4 13a8.1 8.1 0 0 0 14.8 3.9L21 14m0 0v5m0-5h-5"/></svg>
+          </button>
+        </div>
+
+        <nav class="side-nav" aria-label="页面">
+          <p class="nav-heading">工作台</p>
+          <button class="nav-item is-active" data-view="overview" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z"/></svg>
+            <span>总览</span>
+            <span class="nav-count" id="nav-total-count">…</span>
+          </button>
+          <button class="nav-item" data-view="all" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5zM8 8h8M8 12h8M8 16h5"/></svg>
+            <span>全部 Skill</span>
+          </button>
+          <button class="nav-item" data-view="groups" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h6v5H4zM14 6h6v5h-6zM9 15h6v5H9zM7 11v2h10v-2M12 13v2"/></svg>
+            <span>分组</span>
+            <span class="nav-count" id="nav-group-count">…</span>
+          </button>
+          <button class="nav-item" data-view="context" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM8 9h8M8 13h5"/></svg>
+            <span>上下文计划</span>
+          </button>
+          <button class="nav-item" data-view="mcp" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v4m0 10v4M3 12h4m10 0h4M7.8 7.8l2.8 2.8m3.8 3.8 2.8 2.8M16.2 7.8l-2.8 2.8m-3.8 3.8-2.8 2.8"/><circle cx="12" cy="12" r="3"/></svg>
+            <span>MCP 服务器</span>
+            <span class="nav-count" id="nav-mcp-count">0</span>
+          </button>
+        </nav>
+
+        <div class="sidebar-footer">
+          <div class="footer-card">
+            <div class="footer-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M5.6 5.6l12.8 12.8M18.4 5.6 5.6 18.4"/></svg>
+            </div>
+            <div>
+              <strong>会话接入状态</strong>
+              <span>当前仅支持页面计划</span>
+            </div>
+
+          </div>
+          <p class="version-label">v0.1.0 · 本地运行</p>
+        </div>
+      </aside>
+
+      <main class="main-content">
+        <header class="topbar">
+          <div class="breadcrumb"><span>SkillDock</span><span class="breadcrumb-separator">/</span><strong id="breadcrumb-current">总览</strong></div>
+          <div class="topbar-actions">
+            <div class="usage-chip-wrap" id="usage-chip-wrap">
+              <button class="usage-chip" id="usage-chip" type="button">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V9m5 10V5m5 14v-7m5 7V8"/></svg>
+                <span id="usage-chip-label">Skill 使用</span>
+              </button>
+              <div class="usage-popover" id="usage-popover" hidden></div>
+            </div>
+            <span class="demo-chip" id="source-chip"><span class="demo-pulse"></span><span id="source-chip-label">读取索引中</span></span>
+            <button class="ghost-button" id="translate-button" type="button" aria-pressed="false" title="把英文描述翻译成中文大意">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h10v2M9 5v2c0 4-2 7-5 9M6 10c1 3 4 5 7 6M14 19l4-9 4 9M15.5 16h5"/></svg>
+              <span id="translate-label">翻译描述</span>
+            </button>
+            <button class="ghost-button" id="usage-report-button" type="button" title="把 WorkBuddy 调用统计写入本机 reports 目录">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v5h5M8 13h8M8 17h6"/></svg>
+              写入会话报告
+            </button>
+            <button class="ghost-button" id="check-updates-button" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
+              检查更新
+            </button>
+            <button class="ghost-button" id="translate-settings-button" type="button" title="配置在线翻译接口">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7.1 19l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 13.4H3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 4.9 7L4.8 7a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10.6 3V3a2 2 0 1 1 4 0v.1A1.7 1.7 0 0 0 17 4.9l.1-.1A2 2 0 1 1 20 7.6l-.1.1a1.7 1.7 0 0 0-.3 1.9v.1a1.7 1.7 0 0 0 1.5 1h.1a2 2 0 1 1 0 4H21a1.7 1.7 0 0 0-1.6 1z"/></svg>
+              翻译设置
+            </button>
+            <button class="ghost-button" id="shortcuts-button" type="button">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8h12M6 12h8M6 16h6M4 4h16v16H4z"/></svg>
+              快捷键
+              <kbd>⌘ K</kbd>
+            </button>
+            <button class="avatar-button" type="button" aria-label="打开设置">SA</button>
+          </div>
+        </header>
+
+        <section class="page-heading" id="overview-heading">
+          <div>
+            <p class="eyebrow accent-eyebrow">用户级 Skill 索引</p>
+            <h2>让每个 Skill 在需要时出现</h2>
+            <p class="heading-copy">先加载轻量索引，让会话保持清醒。完整内容只在确认需要后进入上下文。</p>
+          </div>
+          <button class="primary-button" id="scan-button" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7V5a1 1 0 0 1 1-1h2M17 4h2a1 1 0 0 1 1 1v2M20 17v2a1 1 0 0 1-1 1h-2M7 20H5a1 1 0 0 1-1-1v-2M8 12h8M12 8v8"/></svg>
+            扫描用户级 Skill
+          </button>
+        </section>
+
+        <section class="metric-grid" aria-label="索引概览">
+          <article class="metric-card metric-card-highlight">
+            <div class="metric-topline"><span class="metric-label">已发现</span><span class="metric-icon icon-green">◎</span></div>
+            <strong class="metric-value" id="metric-total">…</strong>
+            <span class="metric-note">当前数据源中的条目数</span>
+          </article>
+          <article class="metric-card">
+            <div class="metric-topline"><span class="metric-label">计划已选</span><span class="metric-icon icon-blue">↗</span></div>
+            <strong class="metric-value" id="metric-loaded">…</strong>
+            <span class="metric-note" id="metric-loaded-note">计算中</span>
+          </article>
+          <article class="metric-card">
+            <div class="metric-topline"><span class="metric-label">索引占用</span><span class="metric-icon icon-amber">⌁</span></div>
+            <strong class="metric-value" id="metric-index-size">…</strong>
+            <span class="metric-note" id="metric-full-size-note">计算中</span>
+          </article>
+          <article class="metric-card">
+            <div class="metric-topline"><span class="metric-label">自定义分组</span><span class="metric-icon icon-purple">✦</span></div>
+            <strong class="metric-value" id="metric-groups">…</strong>
+            <span class="metric-note">在分组页管理归属</span>
+          </article>
+        </section>
+
+        <section class="context-panel view-panel" id="scan-report" aria-labelledby="report-title">
+          <h3 id="report-title">索引核验</h3>
+          <dl class="detail-grid" id="report-values"></dl>
+          <button class="secondary-button" data-go="all" type="button">查看全部 Skill</button>
+        </section>
+        <section class="context-panel view-panel" id="groups-page" hidden>
+          <div class="section-header"><h3>分组与成员</h3><button type="button" id="manage-create" class="secondary-button">新建分组</button></div>
+          <div class="filter-tabs" id="manage-tabs" aria-label="选择分组"></div>
+          <div class="loaded-section-heading"><strong id="member-count"></strong><button type="button" data-go="all" class="secondary-button">从目录选择成员</button></div>
+          <div id="group-members"></div>
+        </section>
+        <section class="context-panel view-panel" id="mcp-page" hidden>
+          <div class="section-header">
+            <div>
+              <h3>MCP 服务器</h3>
+              <p>选择要增删的配置，然后点击「应用更改」</p>
+            </div>
+            <span class="demo-chip" id="mcp-summary-chip"><span class="demo-pulse"></span><span id="mcp-summary-text">加载中</span></span>
+          </div>
+          <div class="mcp-toolbar">
+            <label class="mcp-source-label">以谁为准
+              <select id="mcp-source-select" aria-label="选择配置来源平台"><option value="">加载中…</option></select>
+            </label>
+            <button class="secondary-button" id="mcp-refresh" type="button">重新扫描</button>
+          </div>
+          <div class="mcp-matrix-wrap" id="mcp-matrix"></div>
+          <div class="mcp-apply-bar" id="mcp-apply-bar" hidden>
+            <span id="mcp-apply-summary">已选择 0 项</span>
+            <div>
+              <button class="secondary-button" id="mcp-clear-pending" type="button">清空选择</button>
+              <button class="primary-button" id="mcp-apply" type="button">应用更改</button>
+            </div>
+          </div>
+        </section>
+        <section class="workspace-grid">
+          <div class="catalog-column">
+            <div class="section-header">
+              <div>
+                <h3>Skill 目录</h3>
+                <p id="catalog-description">用户级来源 · 显示已建立索引的全部条目</p>
+              </div>
+              <button class="secondary-button" id="new-group-button" type="button">
+                <span class="plus-symbol">+</span> 新建分组
+              </button>
+            </div>
+
+            <div class="catalog-toolbar">
+              <label class="search-box" for="skill-search">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.2"/><path d="m16 16 4.5 4.5"/></svg>
+                <input id="skill-search" type="search" placeholder="搜索名称、描述或位置" autocomplete="off" />
+                <kbd>/</kbd>
+              </label>
+              <div class="filter-select-wrap">
+                <label for="sort-select" class="sr-only">排序</label>
+                <select id="sort-select">
+                  <option value="recent">最近使用</option>
+                  <option value="name">名称顺序</option>
+                  <option value="size">索引大小</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="source-tabs" id="source-tabs" role="tablist" aria-label="Skill 来源筛选">
+              <button class="source-tab is-active" data-source="all" role="tab" aria-selected="true">全部来源 <span id="source-count-all">0</span></button>
+              <button class="source-tab" data-source="repo" role="tab" aria-selected="false">开源安装 <span id="source-count-repo">0</span></button>
+              <button class="source-tab" data-source="local" role="tab" aria-selected="false">本地自建 <span id="source-count-local">0</span></button>
+            </div>
+            <div class="filter-tabs" id="filter-tabs" role="tablist" aria-label="Skill 分组筛选"></div>
+            <div class="skill-list" id="skill-list" aria-live="polite"></div>
+            <div class="empty-state is-hidden" id="empty-state">
+              <div class="empty-icon">⌕</div>
+              <h4>没有找到匹配条目</h4>
+              <p>试试其他关键词，或切换到全部分组。</p>
+              <button class="text-button" id="clear-search-button" type="button">清除筛选</button>
+            </div>
+          </div>
+
+          <aside class="context-column" aria-label="当前上下文计划">
+            <div class="context-panel">
+              <div class="context-panel-heading">
+                <div>
+                  <p class="eyebrow">SESSION PLAN</p>
+                  <h3>本页选择清单</h3>
+                </div>
+                <button class="secondary-button" data-go="all" type="button">选择 Skill</button>
+              </div>
+
+              <div class="context-usage">
+                <div class="usage-heading"><strong id="context-usage-value">18.4 KB</strong><span>估算预算 64 KB</span></div>
+                <div class="usage-bar"><span id="context-usage-bar" style="width: 29%"></span></div>
+                <p id="context-usage-note">还有 45.6 KB 可用于 Skill 索引</p>
+              </div>
+
+              <div class="context-mode-row">
+                <div>
+                  <strong>索引优先</strong>
+                  <span>在估算中计入索引摘要</span>
+                </div>
+                <button class="switch is-on" id="index-mode-switch" type="button" role="switch" aria-checked="true" aria-label="切换索引优先模式"><span></span></button>
+              </div>
+              <div class="loaded-section">
+                <div class="loaded-section-heading"><span>已选 Skill</span><span id="loaded-count-label">4 个</span></div>
+                <div class="loaded-list" id="loaded-list"></div>
+              </div>
+
+              <div class="context-footer">
+                <button class="outline-wide-button" id="clear-loaded-button" type="button">清空计划</button>
+                <p>刷新网页会清空本页计划。</p>
+              </div>
+            </div>
+          </aside>
+        </section>
+      </main>
+    </div>
+
+    <div class="drawer-backdrop" id="drawer-backdrop"></div>
+    <aside class="detail-drawer" id="detail-drawer" aria-label="Skill 详情" aria-hidden="true">
+      <div class="drawer-topbar">
+        <span class="drawer-kicker">SKILL DETAIL</span>
+        <button class="close-button" id="close-drawer-button" type="button" aria-label="关闭详情">×</button>
+      </div>
+      <div id="drawer-content"></div>
+    </aside>
+
+    <div class="modal-backdrop" id="modal-backdrop"></div>
+    <section class="group-modal" id="group-modal" role="dialog" aria-modal="true" aria-labelledby="group-modal-title" aria-hidden="true">
+      <div class="modal-heading">
+        <div>
+          <p class="eyebrow">CUSTOM GROUP</p>
+          <h3 id="group-modal-title">新建分组</h3>
+        </div>
+        <button class="close-button" id="close-modal-button" type="button" aria-label="关闭弹窗">×</button>
+      </div>
+      <p class="modal-copy">用一个清晰的主题收拢跨来源 Skill。分组只改变索引视图，不会移动文件。</p>
+      <label class="form-field" for="group-name-input">
+        <span>分组名称</span>
+        <input id="group-name-input" type="text" placeholder="例如：发布前检查" maxlength="24" />
+      </label>
+      <label class="form-field" for="group-color-select">
+        <span>颜色</span>
+        <select id="group-color-select">
+          <option value="green">草木绿</option>
+          <option value="blue">晴空蓝</option>
+          <option value="amber">暖金色</option>
+          <option value="purple">紫罗兰</option>
+          <option value="rose">珊瑚红</option>
+        </select>
+      </label>
+      <div class="modal-actions">
+        <button class="secondary-button" id="cancel-group-button" type="button">取消</button>
+        <button class="primary-button" id="create-group-button" type="button">创建分组</button>
+      </div>
+    </section>
+
+    <div class="modal-backdrop" id="updates-backdrop"></div>
+    <section class="group-modal updates-modal" id="updates-modal" role="dialog" aria-modal="true" aria-labelledby="updates-modal-title" aria-hidden="true">
+      <div class="modal-heading">
+        <div>
+          <p class="eyebrow">UPSTREAM CHECK</p>
+          <h3 id="updates-modal-title">上游更新</h3>
+        </div>
+        <button class="close-button" id="close-updates-button" type="button" aria-label="关闭">×</button>
+      </div>
+      <div id="updates-content"></div>
+    </section>
+
+    <div class="toast" id="toast" role="status" aria-live="polite">
+      <span class="toast-mark">✓</span><span id="toast-message">索引已刷新</span>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
