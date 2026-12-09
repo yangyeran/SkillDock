@@ -4,16 +4,27 @@ SkillDock 是在自己电脑上运行的用户级 Skill 管理界面。它把 Cl
 
 ## 克隆后，让 AI 帮你安装和使用
 
-在克隆的 SkillDock 目录里打开能运行本机命令的 AI 编程助手，复制下面这段。前两步可以单独完成，第三步按需接入 WorkBuddy。
+在克隆的 SkillDock 目录里打开能运行本机命令的 AI 编程助手，复制下面这段。分组和 WorkBuddy 接入是可选步骤。
 
 ~~~text
 请在当前仓库帮我启动 SkillDock，并带我验证它在这台电脑上能用。
 
 1. 先读 README.md 和 package.json，检查操作系统和 node --version。按项目的 Windows x64 快速开始操作。缺少 Node.js 24 时，请说明需要安装什么并等我确认。核心应用无需 npm install。
 2. 启动本地服务，把终端实际打印的地址给我。检查 /api/overview，告诉我实时扫描发现了多少个用户级 Skill。如果有条目，选一个展示名称和来源，让我能在「全部 Skill」里找到它。如果没有，问我 Skill 存在哪个目录。保留现有分组和平台开关。
-3. 问我是否要接入 WorkBuddy。若要，让我先选要共享的 Skill，同名时用来源路径区分。按 README 的「WorkBuddy 会话接入试用」导出所选 ID，只为 skilldock 配置本机 stdio 连接器，保留其他连接器，并提示我在哪里确认信任。
-4. 接入后在 WorkBuddy 新任务中调用 list_shared_skills，再用返回的精确 ID 调用 read_shared_skill。用本次导出目录的 calls.jsonl 核对这两次调用。若你无法操作 WorkBuddy，请把我能直接发送的验收提示词给我，等我发送后再核对记录。
+3. 可选：根据实际扫描到的用户级 Skill 的 SKILL.md，按功能创建分组并归类。先读名称、描述，归类不明确时再读正文。读取仓库现有的分组操作方式后执行，保留我已有的分组和归属。完成后列出分组与成员，刷新页面核对持久化。
+4. 可选：问我是否要试用 WorkBuddy 会话接入。若要，让我先选要共享的 Skill，同名时用来源路径区分。按 README 的「WorkBuddy 会话接入试用」导出所选 ID，只为 skilldock 配置本机 stdio 连接器，保留其他连接器，并提示我在哪里确认信任。
+5. 接入后在 WorkBuddy 新任务中调用 list_shared_skills，再用返回的精确 ID 调用 read_shared_skill。用本次导出目录的 calls.jsonl 核对这两次调用。若你无法操作 WorkBuddy，请把我能直接发送的验收提示词给我，等我发送后再核对记录。
 ~~~
+
+### 当前接入范围
+
+| 功能 | 平台 |
+| --- | --- |
+| 扫描用户级 Skill、管理平台目录入口 | Claude、Codex、Gemini、WorkBuddy |
+| 发现和同步已配置的 MCP 服务 | WorkBuddy、CodeBuddy、Gemini、Claude、Codex |
+| 按索引查询、再按 ID 读取 Skill 正文的会话试用 | WorkBuddy |
+
+WorkBuddy 是会话接入的示例。前两行是 Skill 目录管理和 MCP 配置管理的支持范围；其他平台的会话按需读取尚未接入。平台目录入口由各宿主发现，MCP 配置存在也需要在宿主内核对连接状态。
 
 ## Windows 快速开始
 
